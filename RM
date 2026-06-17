@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>9-Box Talent Assessment</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f5f5f3; color: #1a1a18; min-height: 100vh; }
+  input[type=radio] { accent-color: #534AB7; }
+  input[type=text], textarea, select {
+    font-family: inherit; font-size: 13px; padding: 6px 10px;
+    border-radius: 8px; border: 0.5px solid #ccc;
+    background: #fff; color: #1a1a18; outline: none;
+  }
+  input[type=text]:focus, textarea:focus, select:focus { border-color: #7F77DD; box-shadow: 0 0 0 2px rgba(127,119,221,0.15); }
+  button { font-family: inherit; cursor: pointer; }
+  textarea { resize: vertical; }
+  @media print {
+    .no-print { display: none !important; }
+    body { background: #fff; }
+    .grid-box { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+const BOX_CONFIG = [
+  { id:7, label:"High Risk", desc:"Is capable but not performing — find out cause and create action plan", perf:0, pot:2, bg:"#FAECE7", border:"#F0997B", text:"#4A1B0C" },
+  { id:8, label:"High Potential", desc:"Recognize and provide leadership development opportunities", perf:1, pot:2, bg:"#FAEEDA", border:"#EF9F27", text:"#412402" },
+  { id:9, label:"MVP", desc:"Reward, recognize, create Growth Plan", perf:2, pot:2, bg:"#EAF3DE", border:"#97C459", text:"#173404" },
+  { id:4, label:"Inconsistent Player", desc:"Create action plan to coach up or coach out", perf:0, pot:1, bg:"#FAECE7", border:"#F0997B", text:"#4A1B0C" },
+  { id:5, label:"Core Player", desc:"Develop skills in current role", perf:1, pot:1, bg:"#FAEEDA", border:"#EF9F27", text:"#412402" },
+  { id:6, label:"Rising Star", desc:"High performer in current role, not ready for growth — reward and recognize", perf:2, pot:1, bg:"#EAF3DE", border:"#97C459", text:"#173404" },
+  { id:1, label:"Remove from Roster", desc:"Create plan to transition off of team", perf:0, pot:0, bg:"#FCEBEB", border:"#F09595", text:"#501313" },
+  { id:2, label:"Plateau Performer", desc:"Does the job adequately, low desire or ability to grow — find ways to improve in current role", perf:1, pot:0, bg:"#FAEEDA", border:"#EF9F27", text:"#412402" },
+  { id:3, label:"Solid Contributor", desc:"Great in current role, low desire or ability to grow — recognize high performance", perf:2, pot:0, bg:"#EAF3DE", border:"#97C459", text:"#173404" },
+];
+
+const PERF_LABELS = ["Needs improvement", "Meets expectations", "Exceeds expectations"];
+const POT_LABELS  = ["Limited", "Growth potential", "High potential"];
+const DIRECTORS   = ["Alexis", "Nikki", "Amy"];
+
+const INITIAL_RMS = [
+  { id:1,  name:"Nicole Barnes",     director:"Alexis" },
+  { id:2,  name:"Michelle Caravella",director:"Alexis" },
+  { id:3,  name:"Amanda Hartnett",   director:"Alexis" },
+  { id:4,  name:"Haleigh Brown",     director:"Alexis" },
+  { id:5,  name:"Sophia Marcus",     director:"Alexis" },
+  { id:6,  name:"Jasmine Tobin",     director:"Alexis" },
+  { id:7,  name:"Caran Rodriguez",   director:"Nikki"  },
+  { id:8,  name:"Aishah Khan",       director:"Nikki"  },
+  { id:9,  name:"Laurie Roque",      director:"Nikki"  },
+  { id:10, name:"Meaghan Soriero",   director:"Nikki"  },
+  { id:11, name:"Megan Thompson",    director:"Nikki"  },
+  { id:12, name:"Meggan Breen",      director:"Amy"    },
+  { id:13, name:"Julie Gall",        director:"Amy"    },
+  { id:14, name:"Cassidy Steele",    director:"Amy"    },
+  { id:15, name:"Wendi Sturm",       director:"Amy"    },
+  { id:16, name:"Lauryn Sylvester",  director:"Amy"    },
+  { id:17, name:"Jess Weinreis",     director:"Amy"    },
+];
+
+function getBox(perf, pot) { return BOX_CONFIG.find(b => b.perf === perf && b.pot === pot); }
+
+function initAssessments(rms) {
+  const a = {};
+  rms.forEach(r => { a[r.id] = { perf:null, pot:null, notes:"", submitted:false }; });
+  return a;
+}
+
+function App() {
+  const [view, setView]               = useState("assess");
+  const [director, setDirector]       = useState("Alexis");
+  const [rmList, setRmList]           = useState(INITIAL_RMS);
+  const [assessments, setAssessments] = useState(initAssessments(INITIAL_RMS));
+  const [overrides, setOverrides]     = useState({});
+  const [nextId, setNextId] = useState(18);
+  const [newRM, setNewRM]             = useState({ name:"", director:"Alexis" });
+  const [showAdd, setShowAdd]         = useState(false);
+  const [dragRM, setDragRM]           = useState(null);
+  const [hoveredBox, setHoveredBox]   = useState(null);
+
+  const myRMs = rmList.filter(r => r.director === director);
+
+  const setField = (id, field, val) =>
+    setAssessments(p => ({ ...p, [id]: { ...p[id], [field]: val } }));
+
+  const submit = id =>
+    setAssessments(p => ({ ...p, [id]: { ...p[id], submitted: true } }));
+
+  const addRM = () => {
+    if (!newRM.name.trim()) return;
+    const rm = { id: nextId, name: newRM.name.trim(), director: newRM.director };
+    setRmList(p => [...p, rm]);
+    setAssessments(p => ({ ...p, [nextId]: { perf:null, pot:null, notes:"", submitted:false } }));
+    setNextId(n => n + 1);
+    setNewRM({ name:"", director });
+    setShowAdd(false);
+  };
+
+  const getRating = id => overrides[id] || assessments[id];
+
+  const rmsByBox = {};
+  BOX_CONFIG.forEach(b => { rmsByBox[b.id] = []; });
+  rmList.forEach(rm => {
+    const r = getRating(rm.id);
+    if (r && r.perf !== null && r.pot !== null) {
+      const box = getBox(r.perf, r.pot);
+      if (box) rmsByBox[box.id].push(rm);
+    }
+  });
+
+  const handleDrop = (box, e) => {
+    e.preventDefault();
+    if (!dragRM) return;
+    setOverrides(p => ({ ...p, [dragRM.id]: { ...getRating(dragRM.id), perf: box.perf, pot: box.pot } }));
+    setDragRM(null);
+  };
+
+  const printGrid = () => window.print();
+
+  const totalAssessed = rmList.filter(r => { const a = assessments[r.id]; return a && a.perf !== null && a.pot !== null; }).length;
+
+  return (
+    <div style={{ maxWidth: 780, margin: "0 auto", padding: "2rem 1rem" }}>
+      {/* Header */}
+      <div style={{ marginBottom: "1.5rem" }}>
+        <h1 style={{ fontSize: 22, fontWeight: 500, marginBottom: 4 }}>9-Box Talent Assessment</h1>
+        <p style={{ fontSize: 13, color: "#5F5E5A" }}>Performance × Potential · Regional Managers</p>
+      </div>
+
+      {/* Nav bar */}
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"1.25rem" }} className="no-print">
+        <div style={{ display:"flex", gap:8 }}>
+          {["assess","calibrate"].map(v => (
+            <button key={v} onClick={() => setView(v)} style={{ padding:"6px 16px", borderRadius:8, border:`0.5px solid ${view===v?"#888":"#ccc"}`, background: view===v?"#e8e8e4":"transparent", fontWeight: view===v?500:400, fontSize:14 }}>
+              {v === "assess" ? "✏️ Assess" : "⊞ Calibrate"}
+            </button>
+          ))}
+        </div>
+        <div style={{ display:"flex", gap:8, alignItems:"center" }}>
+          <select value={director} onChange={e => setDirector(e.target.value)} style={{ fontSize:13, padding:"5px 10px" }}>
+            {DIRECTORS.map(d => <option key={d}>{d}</option>)}
+          </select>
+          {view === "calibrate" && (
+            <button onClick={printGrid} style={{ padding:"6px 14px", borderRadius:8, border:"0.5px solid #ccc", background:"transparent", fontSize:13 }}>
+              🖨 Print / Save PDF
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ── ASSESS VIEW ── */}
+      {view === "assess" && (
+        <div>
+          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:"0.75rem" }}>
+            <p style={{ fontSize:13, color:"#5F5E5A" }}>{myRMs.length} RM{myRMs.length!==1?"s":""} · {myRMs.filter(r=>assessments[r.id]?.submitted).length} submitted</p>
+            <button onClick={() => setShowAdd(v=>!v)} style={{ fontSize:13, padding:"5px 12px", borderRadius:8, border:"0.5px solid #ccc", background:"transparent" }}>
+              + Add RM
+            </button>
+          </div>
+
+          {showAdd && (
+            <div style={{ background:"#f0efe9", border:"0.5px solid #ccc", borderRadius:12, padding:"0.75rem 1rem", marginBottom:"0.75rem", display:"flex", gap:8, alignItems:"center" }}>
+              <input placeholder="Full name" value={newRM.name} onChange={e=>setNewRM(p=>({...p,name:e.target.value}))} style={{ flex:1 }} />
+              <select value={newRM.director} onChange={e=>setNewRM(p=>({...p,director:e.target.value}))}>
+                {DIRECTORS.map(d=><option key={d}>{d}</option>)}
+              </select>
+              <button onClick={addRM} style={{ padding:"6px 14px", borderRadius:8, border:"0.5px solid #ccc", background:"transparent", fontSize:13 }}>Add</button>
+            </div>
+          )}
+
+          {myRMs.length === 0 && <p style={{ color:"#888", fontSize:14 }}>No RMs assigned to {director} yet.</p>}
+
+          {myRMs.map(rm => {
+            const a = assessments[rm.id] || { perf:null, pot:null, notes:"", submitted:false };
+            const box = a.perf!==null && a.pot!==null ? getBox(a.perf, a.pot) : null;
+            return (
+              <div key={rm.id} style={{ background:"#fff", border:"0.5px solid #ddd", borderRadius:12, padding:"1rem 1.25rem", marginBottom:"0.75rem" }}>
+                <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:12 }}>
+                  <div style={{ width:36, height:36, borderRadius:"50%", background:"#E6F1FB", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:500, color:"#0C447C", flexShrink:0 }}>
+                    {rm.name.split(" ").map(w=>w[0]).join("").slice(0,2)}
+                  </div>
+                  <div style={{ flex:1 }}>
+                    <p style={{ fontWeight:500, fontSize:15 }}>{rm.name}</p>
+                    {box && <span style={{ fontSize:11, padding:"2px 8px", borderRadius:6, background:box.bg, color:box.text, border:`0.5px solid ${box.border}` }}>{box.label}</span>}
+                    {box && <p style={{ fontSize:11, color:"#5F5E5A", marginTop:3 }}>{box.desc}</p>}
+                  </div>
+                  {a.submitted && <span style={{ fontSize:12, color:"#3B6D11" }}>✓ Submitted</span>}
+                </div>
+
+                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12, marginBottom:12 }}>
+                  <div>
+                    <p style={{ marginBottom:6, fontSize:12, color:"#5F5E5A", fontWeight:500 }}>Performance</p>
+                    {PERF_LABELS.map((l,i) => (
+                      <label key={i} style={{ display:"flex", alignItems:"center", gap:8, marginBottom:5, fontSize:13, cursor: a.submitted?"default":"pointer" }}>
+                        <input type="radio" name={`perf-${rm.id}`} checked={a.perf===i} onChange={()=>!a.submitted&&setField(rm.id,"perf",i)} disabled={a.submitted} /> {l}
+                      </label>
+                    ))}
+                  </div>
+                  <div>
+                    <p style={{ marginBottom:6, fontSize:12, color:"#5F5E5A", fontWeight:500 }}>Potential</p>
+                    {POT_LABELS.map((l,i) => (
+                      <label key={i} style={{ display:"flex", alignItems:"center", gap:8, marginBottom:5, fontSize:13, cursor: a.submitted?"default":"pointer" }}>
+                        <input type="radio" name={`pot-${rm.id}`} checked={a.pot===i} onChange={()=>!a.submitted&&setField(rm.id,"pot",i)} disabled={a.submitted} /> {l}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <textarea placeholder="Notes (optional)…" value={a.notes} onChange={e=>setField(rm.id,"notes",e.target.value)} disabled={a.submitted} rows={2} style={{ width:"100%", padding:"8px 10px", borderRadius:8, border:"0.5px solid #ccc", background: a.submitted?"#f5f5f3":"#fff" }} />
+
+                {!a.submitted && (
+                  <button onClick={()=>submit(rm.id)} disabled={a.perf===null||a.pot===null}
+                    style={{ marginTop:10, padding:"6px 16px", borderRadius:8, border:"0.5px solid #ccc", background:"transparent", fontSize:13, opacity: a.perf===null||a.pot===null?0.4:1, cursor: a.perf===null||a.pot===null?"not-allowed":"pointer" }}>
+                    Submit assessment
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ── CALIBRATE VIEW ── */}
+      {view === "calibrate" && (
+        <div>
+          <p style={{ fontSize:13, color:"#5F5E5A", marginBottom:"0.75rem" }} className="no-print">
+            {totalAssessed} of {rmList.length} RMs assessed · Drag tiles to override placement
+          </p>
+
+          <div style={{ display:"flex", gap:6 }}>
+            {/* Y-axis label */}
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"center", width:24 }}>
+              <span style={{ fontSize:11, color:"#888", writingMode:"vertical-rl", transform:"rotate(180deg)", whiteSpace:"nowrap" }}>← Potential →</span>
+            </div>
+
+            <div style={{ flex:1 }}>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:6 }}>
+                {[2,1,0].map(pot => [0,1,2].map(perf => {
+                  const box = getBox(perf, pot);
+                  const here = rmsByBox[box.id] || [];
+                  const isHov = hoveredBox === box.id;
+                  return (
+                    <div key={box.id} className="grid-box"
+                      onDragOver={e=>{e.preventDefault();setHoveredBox(box.id);}}
+                      onDragLeave={()=>setHoveredBox(null)}
+                      onDrop={e=>{handleDrop(box,e);setHoveredBox(null);}}
+                      style={{ background:box.bg, border:`${isHov?2:0.5}px solid ${box.border}`, borderRadius:10, padding:"10px 8px", minHeight:100 }}>
+                      <p style={{ fontSize:11, fontWeight:600, color:box.text, marginBottom:2 }}>{box.label}</p>
+                      <p style={{ fontSize:10, color:box.text, opacity:0.75, marginBottom:6, lineHeight:1.35 }}>{box.desc}</p>
+                      <div style={{ display:"flex", flexWrap:"wrap", gap:4 }}>
+                        {here.map(rm => {
+                          const ov = overrides[rm.id];
+                          const a  = assessments[rm.id];
+                          return (
+                            <div key={rm.id} draggable
+                              onDragStart={()=>setDragRM(rm)}
+                              onDragEnd={()=>setDragRM(null)}
+                              title={`${rm.name} (${rm.director})${a?.notes?"\n"+a.notes:""}${ov?" · overridden":""}`}
+                              style={{ background:"rgba(255,255,255,0.85)", border:`0.5px solid ${box.border}`, borderRadius:6, padding:"3px 8px", fontSize:12, fontWeight:500, color:box.text, cursor:"grab", display:"flex", alignItems:"center", gap:4 }}>
+                              {ov && <span style={{ fontSize:10 }}>✏</span>}
+                              {rm.name.split(" ")[0]}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                }))}
+              </div>
+
+              {/* X-axis */}
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:6, marginTop:4 }}>
+                {PERF_LABELS.map((l,i)=>(
+                  <p key={i} style={{ textAlign:"center", fontSize:11, color:"#888" }}>{l}</p>
+                ))}
+              </div>
+              <p style={{ textAlign:"center", fontSize:11, color:"#888", marginTop:2 }}>← Performance →</p>
+            </div>
+          </div>
+
+          {/* Unplaced */}
+          {(() => {
+            const unplaced = rmList.filter(r => { const rt=getRating(r.id); return !rt||rt.perf===null||rt.pot===null; });
+            return unplaced.length > 0 ? (
+              <div style={{ marginTop:"1.25rem", background:"#f0efe9", border:"0.5px solid #ddd", borderRadius:10, padding:"0.75rem 1rem" }}>
+                <p style={{ fontSize:12, fontWeight:500, color:"#5F5E5A", marginBottom:6 }}>Awaiting assessment ({unplaced.length})</p>
+                <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
+                  {unplaced.map(rm=>(
+                    <span key={rm.id} style={{ fontSize:12, padding:"3px 10px", borderRadius:20, border:"0.5px solid #ccc", color:"#5F5E5A", background:"#fff" }}>{rm.name} <span style={{ opacity:0.6 }}>({rm.director})</span></span>
+                  ))}
+                </div>
+              </div>
+            ) : null;
+          })()}
+
+          {/* Override log */}
+          {Object.keys(overrides).length > 0 && (
+            <div style={{ marginTop:"1rem", background:"#f0efe9", border:"0.5px solid #ddd", borderRadius:10, padding:"0.75rem 1rem" }}>
+              <p style={{ fontSize:12, fontWeight:500, color:"#5F5E5A", marginBottom:6 }}>Calibration overrides</p>
+              {Object.entries(overrides).map(([rmId,ov]) => {
+                const rm      = rmList.find(r=>r.id===+rmId);
+                const origBox = assessments[rmId]?.perf!==null ? getBox(assessments[rmId].perf, assessments[rmId].pot) : null;
+                const newBox  = getBox(ov.perf, ov.pot);
+                return (
+                  <div key={rmId} style={{ display:"flex", alignItems:"center", gap:8, fontSize:12, marginBottom:4 }}>
+                    <span style={{ fontWeight:500 }}>{rm?.name}</span>
+                    <span style={{ color:"#888" }}>{origBox?.label||"?"} → {newBox?.label}</span>
+                    <button onClick={()=>setOverrides(p=>{const n={...p};delete n[rmId];return n;})}
+                      style={{ fontSize:11, padding:"2px 8px", borderRadius:6, border:"0.5px solid #ccc", background:"transparent", color:"#5F5E5A" }}>Undo</button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
